@@ -72,6 +72,22 @@ def excluded(target):
     return False
 
 
+FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
+
+
+def blank_frontmatter(text):
+    """Replace a leading YAML frontmatter block with blank lines.
+
+    Frontmatter is metadata, not prose: linting it reports `source:` values as
+    long sentences and glues the last field to the first body sentence. Blank
+    lines (not deletion) keep every body line number unchanged.
+    """
+    m = FRONTMATTER.match(text)
+    if not m:
+        return text
+    return "\n" * m.group(0).count("\n") + text[m.end():]
+
+
 def post_tool_use(event):
     path = (event.get("tool_input") or {}).get("file_path") or ""
     if not path.endswith(".md"):
@@ -83,7 +99,7 @@ def post_tool_use(event):
     if lint is None:
         return 0
     try:
-        text = target.read_text(encoding="utf-8")
+        text = blank_frontmatter(target.read_text(encoding="utf-8"))
     except OSError:
         return 0
     report = lint.lint(text, "descriptive")

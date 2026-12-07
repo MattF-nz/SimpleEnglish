@@ -32,6 +32,17 @@ def test_post_tool_use_prints_the_offending_text_and_line_number():
     assert "line 3, banned_modal: should" in err, err
     assert "line 3, perfect_tense: has been" in err, err
 
+def test_post_tool_use_skips_frontmatter_and_keeps_line_numbers():
+    with tempfile.TemporaryDirectory() as d:
+        path = pathlib.Path(d, "item.md")
+        path.write_text("---\nsource: distilled from a long list of places; adopted after a review that ran for weeks and weeks\n"
+                        "verified_by: legacy-unattributed (historical verifier not recorded)\n---\n\n"
+                        "# Title\n\nRun the migration. Then restart the service.\n", encoding="utf-8")
+        assert run(post(str(path)))[0] == 0
+        path.write_text("---\nsource: x\n---\n\n# Title\n\nYou should check this.\n", encoding="utf-8")
+        code, out, err = run(post(str(path)))
+    assert code == 2 and "line 7, banned_modal: should" in err, (code, err)
+
 def test_post_tool_use_ignores_clean_file_and_non_markdown():
     with tempfile.NamedTemporaryFile("w", suffix=".md", delete=False) as f:
         f.write("Run the migration. Then restart the service.\n"); path = f.name
